@@ -193,6 +193,50 @@
     transform:translate(-50%,-50%);animation:tapOut .5s ease-out forwards;
   }
   @keyframes tapOut{0%{opacity:.8;transform:translate(-50%,-50%) scale(.5)}100%{opacity:0;transform:translate(-50%,-50%) scale(3.4)}}
+
+  /* ---- leaderboard + name entry ---- */
+  .over{overflow-y:auto;}
+  .over-card{max-height:calc(100dvh - 24px);overflow-y:auto;-webkit-overflow-scrolling:touch;}
+  .reg{margin-top:10px;}
+  .reg-row{display:flex;gap:8px;align-items:stretch;}
+  .reg-row input{
+    flex:1 1 auto;min-width:0;
+    font-family:inherit;font-size:16px;font-weight:700;color:var(--ink);
+    background:#fff;border:2px solid rgba(0,0,0,.14);border-radius:14px;
+    padding:10px 12px;text-align:right;user-select:text;-webkit-user-select:text;
+  }
+  .reg-row input::placeholder{color:#a89a76;font-weight:400;}
+  .reg-row input:focus{outline:none;border-color:var(--gold-deep);}
+  .reg-score{
+    flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.06);border-radius:14px;padding:4px 12px;min-width:62px;
+  }
+  .reg-score span{font-size:9.5px;color:#7a6b45;}
+  .reg-score b{font-size:19px;color:#8a4b00;line-height:1.15;}
+  .save{
+    border:0;border-radius:999px;margin-top:8px;
+    background:linear-gradient(180deg,var(--green),#2ea267);
+    color:#05301c;font-family:inherit;font-weight:700;font-size:15px;
+    padding:12px 18px;width:100%;
+    box-shadow:0 5px 0 #1f7a4c, 0 8px 14px rgba(0,0,0,.2);
+    cursor:pointer;
+  }
+  .save:active{transform:translateY(2px);box-shadow:0 3px 0 #1f7a4c;}
+  .save[disabled]{opacity:.6;}
+  .reg-msg{font-size:12px;color:#5b5236;margin-top:7px;min-height:15px;line-height:1.45;}
+  .reg-msg b{color:#8a4b00;font-size:14px;}
+  .lb{margin-top:10px;background:rgba(0,0,0,.05);border-radius:16px;padding:8px 10px 6px;}
+  .lb-head{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#7a6b45;margin-bottom:2px;}
+  .lb-head b{font-size:12px;color:#3a2a06;font-weight:700;}
+  .lb ol{list-style:none;margin:0;padding:0;}
+  .lb li{display:flex;align-items:center;gap:7px;padding:4px 2px;font-size:12.5px;color:#3a2a06;}
+  .lb li+li{border-top:1px dashed rgba(0,0,0,.10);}
+  .lb .rk{flex:0 0 22px;text-align:center;font-weight:700;color:#7a6b45;font-size:12px;}
+  .lb .nm{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;}
+  .lb .sc{flex:0 0 auto;font-weight:700;color:#8a4b00;}
+  .lb li.me{background:rgba(246,185,59,.30);border-radius:9px;}
+  .lb .empty{font-size:12px;color:#7a6b45;text-align:center;padding:6px 0;}
+  .again{position:sticky;bottom:0;}
 </style>
 </head>
 <body>
@@ -219,10 +263,25 @@
   <div class="over-card">
     <div class="confetti" id="confetti"></div>
     <div id="overIcon" class="stars">★★★</div>
-    <h2 id="overTitle">مبروك يا أنس!</h2>
+    <h2 id="overTitle">مبروك يا بطل!</h2>
     <p id="overLine1"></p>
     <div class="rows" id="breakdown"></div>
     <div class="best" id="bestLine"></div>
+
+    <div class="reg" id="regBox" style="display:none">
+      <div class="reg-row" id="regRow">
+        <input id="nameInput" type="text" maxlength="14" placeholder="اكتب اسمك" autocomplete="off" enterkeyhint="done">
+        <div class="reg-score"><span>النقط</span><b id="regScore">٠</b></div>
+      </div>
+      <button class="save" id="saveBtn">سجّل اسمي في الترتيب</button>
+      <div class="reg-msg" id="regMsg"></div>
+    </div>
+
+    <div class="lb" id="lbBox" style="display:none">
+      <div class="lb-head"><span>🏆 أفضل ١٠</span><b id="lbCount"></b></div>
+      <ol id="lbList"></ol>
+    </div>
+
     <button class="again" id="again">المرحلة اللي جاية</button>
   </div>
 </div>
@@ -239,6 +298,15 @@ const LEVELS = [
   {cards: 24, cols: 4, rows: 6, time: 120}
 ];
 const BEST_KEY = 'anas_memory_best_v1';
+
+/* ---- shared leaderboard (free JSON store, no account) ---- */
+const LB_URL   = 'https://jsonstorage.com/TjzJ-9phuizBt_';
+const LB_KEY   = 'ibQ47Bcga21n07BJ0dF7pPlJpQ6J1vCJ';
+const LB_LOCAL = 'anas_memory_board_v1';
+const LB_NAME  = 'anas_memory_name_v1';
+const LB_BEAT  = 'anas_memory_beat_v1';
+const LB_MAX   = 400;
+let board = [], myEntryId = null, savedThisGame = false;
 
 const BACK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#f6b93b" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2.6l2.9 6.05 6.6.86-4.85 4.56 1.22 6.55L12 17.5l-5.87 3.12 1.22-6.55L2.5 9.51l6.6-.86z" fill="rgba(246,185,59,.16)"/></svg>';
 
@@ -340,6 +408,7 @@ function build(){
   document.getElementById('level').textContent = ar(level);
   document.getElementById('score').textContent = ar(total);
   document.getElementById('over').classList.remove('show');
+  savedThisGame = false; myEntryId = null;
 
   deck.forEach(c => {
     const btn = document.createElement('button');
@@ -410,6 +479,166 @@ function saveBest(){
   return false;
 }
 
+/* ================= leaderboard ================= */
+function lbClean(list){
+  if(!Array.isArray(list)) return [];
+  return list.filter(e => e && typeof e.s === 'number' && isFinite(e.s) && typeof e.n === 'string' && e.n && e.id);
+}
+function lbLoadLocal(){
+  try{ return lbClean(JSON.parse(localStorage.getItem(LB_LOCAL) || '[]')); }catch(e){ return []; }
+}
+function lbSaveLocal(list){
+  try{ localStorage.setItem(LB_LOCAL, JSON.stringify(list)); }catch(e){}
+}
+function lbMerge(a, b){
+  const map = new Map();
+  [...lbClean(a), ...lbClean(b)].forEach(e=>{
+    const old = map.get(e.id);
+    if(!old || (e.t||0) > (old.t||0)) map.set(e.id, e);
+  });
+  let list = [...map.values()];
+  list.sort((x,y)=> (y.s - x.s) || ((x.t||0) - (y.t||0)));
+  if(list.length > LB_MAX) list = list.slice(0, LB_MAX);
+  return list;
+}
+function lbRank(score){
+  let r = 1;
+  board.forEach(e=>{ if(e.s > score) r++; });
+  return r;
+}
+async function lbFetch(){
+  const r = await fetch(LB_URL + '?t=' + Date.now(), {cache:'no-store'});
+  if(!r.ok) throw new Error('get ' + r.status);
+  const j = await r.json();
+  return lbClean(Array.isArray(j) ? j : (j && j.scores));
+}
+async function lbPush(list){
+  const r = await fetch(LB_URL, {
+    method:'PUT',
+    headers:{'Content-Type':'application/json','X-Bin-Key':LB_KEY},
+    body: JSON.stringify({v:1, updated: Date.now(), scores: list})
+  });
+  if(!r.ok) throw new Error('put ' + r.status);
+  return true;
+}
+/* pull remote scores, keep the local copy as backup, and refresh the store
+   at most every 6 hours so the free bin never expires */
+async function lbSync(forceBeat){
+  try{
+    const remote = await lbFetch();
+    board = lbMerge(board, remote);
+    lbSaveLocal(board);
+    lbRender();
+    let last = 0;
+    try{ last = +(localStorage.getItem(LB_BEAT) || 0); }catch(e){}
+    if(forceBeat || (Date.now() - last) > 6*3600*1000){
+      await lbPush(board);
+      try{ localStorage.setItem(LB_BEAT, String(Date.now())); }catch(e){}
+    }
+    return true;
+  }catch(e){
+    return false;
+  }
+}
+async function lbRegister(name, score, lvl){
+  const entry = {
+    id: 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2,7),
+    n: name, s: score, l: lvl, t: Date.now()
+  };
+  board = lbMerge(board, [entry]);
+  myEntryId = entry.id;
+  lbSaveLocal(board);
+  let online = false;
+  try{
+    await lbPush(board);
+    online = true;
+    try{
+      const remote = await lbFetch();
+      board = lbMerge(board, remote);
+      lbSaveLocal(board);
+    }catch(e){}
+  }catch(e){ online = false; }
+  return {entry: entry, online: online};
+}
+function lbRender(){
+  const ol = document.getElementById('lbList');
+  const cnt = document.getElementById('lbCount');
+  if(!ol) return;
+  if(cnt) cnt.textContent = board.length ? (ar(board.length) + ' لاعب') : '';
+  ol.innerHTML = '';
+  const top = board.slice(0, 10);
+  if(!top.length){
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = 'لسه محدش سجّل اسمه — كن أول واحد!';
+    ol.appendChild(li);
+    return;
+  }
+  const medals = ['🥇','🥈','🥉'];
+  top.forEach((e,i)=>{
+    const li = document.createElement('li');
+    if(myEntryId && e.id === myEntryId) li.className = 'me';
+    const rk = document.createElement('span'); rk.className = 'rk';
+    rk.textContent = i < 3 ? medals[i] : ar(i+1);
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = e.n;
+    const sc = document.createElement('span'); sc.className = 'sc'; sc.textContent = ar(e.s);
+    li.appendChild(rk); li.appendChild(nm); li.appendChild(sc);
+    ol.appendChild(li);
+  });
+}
+function lbShowReg(show){
+  const reg = document.getElementById('regBox');
+  const lb  = document.getElementById('lbBox');
+  if(reg) reg.style.display = show ? 'block' : 'none';
+  if(lb)  lb.style.display  = show ? 'block' : 'none';
+}
+function lbResetReg(){
+  savedThisGame = false;
+  myEntryId = null;
+  const row = document.getElementById('regRow');
+  const btn = document.getElementById('saveBtn');
+  const msg = document.getElementById('regMsg');
+  const inp = document.getElementById('nameInput');
+  if(row) row.style.display = 'flex';
+  if(btn){ btn.style.display = 'block'; btn.disabled = false; btn.textContent = 'سجّل اسمي في الترتيب'; }
+  if(msg) msg.innerHTML = '';
+  if(inp){ try{ inp.value = localStorage.getItem(LB_NAME) || ''; }catch(e){ inp.value = ''; } }
+  const sc = document.getElementById('regScore');
+  if(sc) sc.textContent = ar(total);
+}
+document.getElementById('saveBtn').addEventListener('click', async ()=>{
+  if(savedThisGame) return;
+  const inp = document.getElementById('nameInput');
+  const btn = document.getElementById('saveBtn');
+  const msg = document.getElementById('regMsg');
+  let name = (inp && inp.value ? inp.value : '').replace(/\s+/g,' ').trim().slice(0,14);
+  if(!name){
+    if(msg) msg.textContent = 'اكتب اسمك الأول 🙂';
+    if(inp) inp.focus();
+    return;
+  }
+  try{ localStorage.setItem(LB_NAME, name); }catch(e){}
+  if(btn){ btn.disabled = true; btn.textContent = 'بيسجّل…'; }
+  if(msg) msg.textContent = '';
+  const res = await lbRegister(name, total, level);
+  savedThisGame = true;
+  const rank = lbRank(res.entry.s);
+  const row = document.getElementById('regRow');
+  if(row) row.style.display = 'none';
+  if(btn) btn.style.display = 'none';
+  if(msg){
+    msg.innerHTML = 'مبروك يا بطل! ترتيبك <b>' + ar(rank) + '</b> من <b>' + ar(board.length) + '</b> من أول يوم اللعبة';
+    if(!res.online){
+      const extra = document.createElement('div');
+      extra.style.marginTop = '4px';
+      extra.textContent = 'النتيجة اتحفظت على الجهاز، وهتطلع للكل أول ما النت يرجع.';
+      msg.appendChild(extra);
+    }
+  }
+  lbRender();
+});
+/* =============================================== */
+
 function levelWon(){
   const used = limit - timeLeft;
   const base = 100 * level;
@@ -420,7 +649,8 @@ function levelWon(){
 
   document.getElementById('overIcon').className = 'stars';
   document.getElementById('overIcon').textContent = '★★★';
-  document.getElementById('overTitle').textContent = 'مبروك يا أنس!';
+  document.getElementById('overTitle').textContent = 'مبروك يا بطل!';
+  lbShowReg(false);
   document.getElementById('overLine1').innerHTML = 'خلصت <b>المرحلة ' + ar(level) + '</b> وجبت <b>' + ar(gain) + '</b> نقطة';
   document.getElementById('breakdown').innerHTML =
     '<div><span>المرحلة ' + ar(level) + ' × ١٠٠</span><b>' + ar(base) + '</b></div>' +
@@ -440,8 +670,8 @@ function timeUp(){
   const wasBest = saveBest();
   document.getElementById('overIcon').className = 'clock';
   document.getElementById('overIcon').textContent = '⏳';
-  document.getElementById('overTitle').textContent = 'خلص الوقت — هتبدأ من الأول';
-  document.getElementById('overLine1').innerHTML = 'وصلت <b>المرحلة ' + ar(level) + '</b> وجمعت <b>' + ar(total) + '</b> نقطة';
+  document.getElementById('overTitle').textContent = 'مبروك يا بطل!';
+  document.getElementById('overLine1').innerHTML = 'خلص الوقت — وصلت <b>المرحلة ' + ar(level) + '</b> وجمعت <b>' + ar(total) + '</b> نقطة';
   document.getElementById('breakdown').innerHTML =
     '<div><span>المرحلة اللي وقفت عندها</span><b>' + ar(level) + '</b></div>' +
     '<div><span>لاقيت في المرحلة دي</span><b>' + ar(matched) + ' من ' + ar(pairs) + '</b></div>' +
@@ -449,8 +679,12 @@ function timeUp(){
   document.getElementById('bestLine').textContent = wasBest ? 'ده أحسن مجموع ليك لحد دلوقتي' : ('أحسن مجموع ليك: ' + ar(best));
   document.getElementById('again').textContent = 'ابدأ من الأول';
   document.getElementById('confetti').innerHTML = '';
+  lbResetReg();
+  lbRender();
+  lbShowReg(true);
   document.getElementById('over').classList.add('show');
   sndTime();
+  lbSync(true);
 }
 
 document.getElementById('again').addEventListener('click', ()=>{
@@ -474,6 +708,10 @@ function relayout(){ if(rzT) clearTimeout(rzT); rzT = setTimeout(()=>{ rzT = nul
 window.addEventListener('resize', relayout);
 window.addEventListener('orientationchange', relayout);
 if(window.visualViewport) window.visualViewport.addEventListener('resize', relayout);
+
+board = lbLoadLocal();
+lbRender();
+lbSync(false);
 
 build();
 </script>
